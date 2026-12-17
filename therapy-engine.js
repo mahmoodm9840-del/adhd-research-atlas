@@ -1,238 +1,411 @@
-<!DOCTYPE html>
-<!-- saved from url=(0070)file:///C:/Users/USER/.gemini/antigravity/scratch/adhd-research-atlas/ -->
-<html dir="ltr" lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-
-<meta name="color-scheme" content="light dark">
-<meta name="google" value="notranslate">
-
-<script>
-function addRow(name, url, isdir,
-    size, size_string, date_modified, date_modified_string) {
-  if (name == "." || name == "..")
-    return;
-
-  var root = document.location.pathname;
-  if (root.substr(-1) !== "/")
-    root += "/";
-
-  var tbody = document.getElementById("tbody");
-  var row = document.createElement("tr");
-  var file_cell = document.createElement("td");
-  var link = document.createElement("a");
-
-  link.className = isdir ? "icon dir" : "icon file";
-
-  if (isdir) {
-    name = name + "/";
-    url = url + "/";
-    size = 0;
-    size_string = "";
-  } else {
-    link.draggable = "true";
-    link.addEventListener("dragstart", onDragStart, false);
-  }
-  link.innerText = name;
-  link.href = root + url;
-
-  file_cell.dataset.value = name;
-  file_cell.appendChild(link);
-
-  row.appendChild(file_cell);
-  row.appendChild(createCell(size, size_string));
-  row.appendChild(createCell(date_modified, date_modified_string));
-
-  tbody.appendChild(row);
-}
-
-function onDragStart(e) {
-  var el = e.srcElement;
-  var name = el.innerText.replace(":", "");
-  var download_url_data = "application/octet-stream:" + name + ":" + el.href;
-  e.dataTransfer.setData("DownloadURL", download_url_data);
-  e.dataTransfer.effectAllowed = "copy";
-}
-
-function createCell(value, text) {
-  var cell = document.createElement("td");
-  cell.setAttribute("class", "detailsColumn");
-  cell.dataset.value = value;
-  cell.innerText = text;
-  return cell;
-}
-
-function start(location) {
-  var header = document.getElementById("header");
-  header.innerText = header.innerText.replace("LOCATION", location);
-
-  document.getElementById("title").innerText = header.innerText;
-}
-
-function onHasParentDirectory() {
-  var box = document.getElementById("parentDirLinkBox");
-  box.style.display = "block";
-
-  var root = document.location.pathname;
-  if (!root.endsWith("/"))
-    root += "/";
-
-  var link = document.getElementById("parentDirLink");
-  link.href = root + "..";
-}
-
-function sortTable(column) {
-  var theader = document.getElementById("theader");
-  var oldOrder = theader.cells[column].dataset.order || '1';
-  oldOrder = parseInt(oldOrder, 10)
-  var newOrder = 0 - oldOrder;
-  theader.cells[column].dataset.order = newOrder;
-
-  var tbody = document.getElementById("tbody");
-  var rows = tbody.rows;
-  var list = [], i;
-  for (i = 0; i < rows.length; i++) {
-    list.push(rows[i]);
-  }
-
-  list.sort(function(row1, row2) {
-    var a = row1.cells[column].dataset.value;
-    var b = row2.cells[column].dataset.value;
-    if (column) {
-      a = parseInt(a, 10);
-      b = parseInt(b, 10);
-      return a > b ? newOrder : a < b ? oldOrder : 0;
-    }
-
-    // Column 0 is text.
-    if (a > b)
-      return newOrder;
-    if (a < b)
-      return oldOrder;
-    return 0;
-  });
-
-  // Appending an existing child again just moves it.
-  for (i = 0; i < list.length; i++) {
-    tbody.appendChild(list[i]);
-  }
-}
-
-// Add event handlers to column headers.
-function addHandlers(element, column) {
-  element.onclick = (e) => sortTable(column);
-  element.onkeydown = (e) => {
-    if (e.key == 'Enter' || e.key == ' ') {
-      sortTable(column);
-      e.preventDefault();
+window.THERAPY_ENGINE = (function () {
+  const TRAIT_MODULES = {
+    dcd_motor: {
+      domain: "1. Physical & Motor",
+      title: "Task-Oriented Motor & DCD Intervention (CO-OP Approach)",
+      evidence: "Kaiser et al., 2015; Blank et al. EACD Guidelines",
+      protocol:
+        "Cognitive Orientation to Daily Occupational Performance (CO-OP): guide the patient using the 'Goal–Plan–Do–Check' metacognitive strategy on functional fine/gross motor targets (handwriting ergonomics, shoe tying, keyboarding fluency, or bilateral ball skills).",
+      activities: [
+        "Substitute high-volume handwriting with keyboarding/voice-to-text where motor fatigue blocks academic output.",
+        "15-minute daily targeted proprioceptive & core stability drills before seated cognitive tasks."
+      ],
+      goal: "Reduce motor task avoidance and improve functional written/daily-living completion by 50% over 8–12 weeks."
+    },
+    sleep_circadian: {
+      domain: "1. Physical & Sleep",
+      title: "Circadian Phase Alignment & Behavioral Sleep Protocol",
+      evidence: "Van Veen et al., 2010; Bijlenga et al., 2019; NICE NG87",
+      protocol:
+        "Address delayed dim-light melatonin onset (DLMO) via structured chronotherapy: fixed wake anchor (+/-30 min even on weekends), 20–30 min bright morning light within 30 min of waking, digital sunset 60 min pre-bed, and Cognitive Behavioral Therapy for Insomnia (CBT-I) stimulus control.",
+      activities: [
+        "Screen for Restless Legs Syndrome (ferritin check) or sleep-disordered breathing with primary care physician.",
+        "Replace stimulating late-night screen scrolling with low-arousal audio wind-down routines."
+      ],
+      goal: "Advance sleep onset latency by >=30 minutes and reduce morning sleep inertia within 4 weeks."
+    },
+    hyperactivity_restless: {
+      domain: "1. Physical & Sensory",
+      title: "Channeled Movement & Arousal Self-Regulation",
+      evidence: "Sarver et al., 2015; AAP Wolraich et al., 2019",
+      protocol:
+        "Avoid punitive demands for total stillness. Channel motor energy via non-disruptive sensory tools (chair resistance bands, silent fidgets, standing desk intervals) and scheduled 5-minute movement resets every 20–30 minutes of seated work.",
+      activities: [
+        "Incorporate moderate-to-vigorous aerobic exercise (20–30 min/day) prior to high-focus academic/work blocks to transiently boost catecholamine arousal."
+      ],
+      goal: "Maintain task engagement across 25-minute blocks using structured movement breaks rather than disruptive seat-leaving."
+    },
+    working_memory: {
+      domain: "2. Cognitive & Executive",
+      title: "Externalized Working Memory & Organization Scaffolding",
+      evidence: "Safren et al., 2010 (JAMA); Solanto et al., 2010 (Am. J. Psychiatry)",
+      protocol:
+        "Because working memory capacity cannot be reliably 'cured' by isolated brain games alone, externalize memory at the point of performance (Barkley, 2015): single trusted capture calendar, 'One-Touch' workspace staging, and chunking large assignments into 15-minute micro-steps.",
+      activities: [
+        "Daily 10-minute 'Launch & Landing' checklist (morning prioritization of top 3 tasks; evening backpack/desk reset).",
+        "Use visual Kanban boards ('To Do -> Doing Today -> Done') rather than hidden digital folders."
+      ],
+      goal: "Achieve >=80% adherence to a single external planner/task system across 6 consecutive weeks."
+    },
+    inhibition: {
+      domain: "2. Cognitive & Executive",
+      title: "Inhibitory Delay & 'Stop–Think–Act' Cueing",
+      evidence: "Barkley, 2015; Pelham Behavioral Interventions",
+      protocol:
+        "Install external environmental friction before impulsive choices (delay rules for purchases/messages, quiet self-talk prompts) paired with immediate differential reinforcement for pausing before responding.",
+      activities: [
+        "Practice a 3-second 'Wait & Scan' cue in conversations or multiple-choice testing before locking in the first impulse."
+      ],
+      goal: "Reduce impulsive interruptions or premature task errors by >=40% in tracked daily intervals."
+    },
+    time_blindness: {
+      domain: "2. Cognitive & Temporal",
+      title: "Time-Horizon Externalization & Delay-Aversion Pacing",
+      evidence: "Barkley, 2015; Sonuga-Barke Triple Pathway Model, 2010; Solanto, 2010",
+      protocol:
+        "Make passing time physically visible using analog countdown timers (Time Timer), Pomodoro intervals adapted to tolerance (e.g., 15/5 or 25/5), and backward scheduling from deadlines with automated transition alarms.",
+      activities: [
+        "Maintain a 2-week 'Estimated vs. Actual Time' log to calibrate chronic under-estimation of routine tasks.",
+        "Pair low-reward waiting/chores with immediate micro-rewards or body-doubling accountability."
+      ],
+      goal: "Improve task duration estimation accuracy within +/-25% and eliminate missed transition deadlines."
+    },
+    metacognition: {
+      domain: "2. Metacognitive",
+      title: "Metacognitive Error-Monitoring & Calibration Training",
+      evidence: "Solanto et al., 2010; Butzbach et al., 2021; Shiels & Hawk, 2010",
+      protocol:
+        "Compensate for attenuated automatic error monitoring (ERN) by embedding deliberate post-task verification checklists: 'Before submitting, run a 2-minute 3-point audit (directions, units/details, completeness).'",
+      activities: [
+        "Weekly metacognitive reflection log: identify what triggered procrastination, which strategy unblocked initiation, and calibrate confidence vs. actual score."
+      ],
+      goal: "Cut careless omission/detail errors in half on academic or workplace deliverables via structured self-audits."
+    },
+    cds_slow: {
+      domain: "2. Cognitive Processing",
+      title: "Processing-Speed Pacing & Cognitive Engagement Activation",
+      evidence: "Becker et al., 2023 (CDS Consensus); Brown, 2013",
+      protocol:
+        "Reduce cognitive overwhelm on slow-processing profiles: present one instruction/problem at a time, allow extended response latency without rushing, and use high-contrast visual anchors to counter daydreaming drift.",
+      activities: [
+        "Pair bright ambient lighting and brisk start-up cues ('5-minute low-friction warm-up step') to overcome hypoactive initiation inertia."
+      ],
+      goal: "Initiate independent tasks within 3 minutes of cueing with reduced mental fatigue."
+    },
+    pragmatic_lang: {
+      domain: "3. Language (Pragmatics)",
+      title: "Peer-Mediated Pragmatic Language & Conversational Turn-Taking",
+      evidence: "Cordier et al., 2013, 2018; Green et al., 2014",
+      protocol:
+        "Clinician-guided social-communication practice targeting turn-taking balance, topic maintenance, reading listener boredom/confusion cues, and non-disruptive conversational repair ('Wait—let me back up to clarify').",
+      activities: [
+        "Video self-modeling / role-play of natural peer conversations focusing on 'Ask–Listen–Link' cycles.",
+        "Establish discreet partner/teacher visual cue for topic drift or interrupting."
+      ],
+      goal: "Demonstrate >=3 balanced turn-taking exchanges and on-topic follow-up questions per 5-minute conversation."
+    },
+    narrative_discourse: {
+      domain: "3. Language (Discourse & Writing)",
+      title: "Narrative Macrostructure & Written Discourse Scaffolding",
+      evidence: "Korrel et al., 2017; Mueller & Tomblin, 2012",
+      protocol:
+        "Use visual story-grammar/essay graphic organizers (Setting -> Problem -> Plan -> Action -> Resolution, or Claim -> Evidence -> Link) to offload working memory before speaking or writing.",
+      activities: [
+        "Separate 'Brain Dump' (idea generation) from 'Sequencing' and 'Editing' into distinct timed stages to prevent executive freeze."
+      ],
+      goal: "Produce organized spoken/written narratives containing all 5 core structural elements with clear cohesive links."
+    },
+    receptive_dld: {
+      domain: "3. Language (Receptive / DLD)",
+      title: "Chunked Receptive Processing & Comprehension Verification",
+      evidence: "Mueller & Tomblin, 2012; Korrel et al., 2017",
+      protocol:
+        "Obtain joint eye/auditory attention prior to instructions; deliver directives in <=2 syntactic steps paired with written/visual checklists; train the patient to use 'Teach-Back' paraphrasing.",
+      activities: [
+        "Full Speech-Language Pathologist (SLP) differential assessment for co-occurring Developmental Language Disorder (morphosyntax/vocabulary)."
+      ],
+      goal: "Accurately execute 3-step instructions using written/teach-back supports on 4 of 5 opportunities."
+    },
+    cluttering: {
+      domain: "5. Speech (Cluttering & Rate)",
+      title: "Speech Rate Pacing, Phrasing & Intelligibility Monitoring",
+      evidence: "Ward, 2006; Engelhardt et al., 2010; Clinical SLP Fluency Literature",
+      protocol:
+        "Target tachylalia and syllable collapse through metacognitive speech monitoring: visual pacing cues, deliberate breath-group pausing at clause boundaries, over-articulation of multisyllabic words, and delayed auditory feedback (DAF) or metronome pacing in clinic.",
+      activities: [
+        "Record 60-second spontaneous monologues; jointly score intelligibility and syllable clarity to build self-awareness.",
+        "Use a 'Pause–Organize–Speak' micro-routine before answering complex questions."
+      ],
+      goal: "Maintain an intelligible speaking rate (approx. 150–180 syllables/min) with >=85% listener intelligibility in spontaneous speech."
+    },
+    disfluencies: {
+      domain: "5. Speech (Repair Disfluencies)",
+      title: "Pre-Speech Formulation & Fluency Stabilization",
+      evidence: "Engelhardt et al., 2010, 2012; Memory & Cognition",
+      protocol:
+        "Reduce mid-utterance restarts and repair disfluencies driven by impulsive lexical launch: teach brief pre-utterance silent planning (1–2 seconds), starter phrase buffers, and coordinated SLP fluency shaping if childhood-onset stuttering co-occurs.",
+      activities: [
+        "Practice completing one syntactic clause before launching the next thought, reducing competing lexical interference."
+      ],
+      goal: "Decrease mid-utterance repair disfluencies by >=35% during structured conversational/presentation tasks."
+    },
+    prosody_volume: {
+      domain: "5. Speech (Prosody & Voice)",
+      title: "Prosodic Stress & Vocal Volume Calibration",
+      evidence: "Bellani et al., 2011; Green et al., 2014",
+      protocol:
+        "Explicitly train contrastive stress, intonation contours for questions vs. statements, and a 1–5 'Voice Volume Meter' calibrated to room distance and social setting.",
+      activities: [
+        "Playback audio recordings so the patient compares intended emotional tone against perceived vocal delivery."
+      ],
+      goal: "Modulate vocal volume and contrastive stress appropriately across 4 of 5 clinic/classroom probes."
+    },
+    ran_retrieval: {
+      domain: "5. Speech (Lexical Retrieval / RAN)",
+      title: "Lexical Retrieval & Processing-Speed Buffering",
+      evidence: "Tannock, 1998; Engelhardt et al., 2012",
+      protocol:
+        "Teach semantic-feature circumlocution and structured word-finding bridges to replace stalled filled pauses ('um/uh') when rapid naming bottlenecks occur under time pressure.",
+      activities: [
+        "Pre-load domain vocabulary word banks before oral presentations or timed classroom discussions."
+      ],
+      goal: "Use functional retrieval strategies (category + attribute cueing) to resolve word-finding pauses within 3 seconds."
+    },
+    emotional_dysreg: {
+      domain: "4. Emotional Regulation",
+      title: "Affective De-escalation & Frustration Tolerance Protocol",
+      evidence: "Barkley, 2015; Shaw et al., 2014",
+      protocol:
+        "Map early physiological 'heat' signals (jaw tension, racing speech, urge to quit); deploy a 90-second physiological reset (paced breathing, cold water, brief step-away) before problem-solving.",
+      activities: [
+        "Cognitive reappraisal scripts for all-or-nothing frustration ('This step is hard right now, not impossible')."
+      ],
+      goal: "De-escalate acute frustration episodes using planned coping resets without task abandonment in >=75% of logged triggers."
+    },
+    anxiety_mood: {
+      domain: "4. Emotional & Self-Efficacy",
+      title: "Strengths-Based CBT & Shame-Reduction Reframing",
+      evidence: "Safren et al., 2010; NICE NG87",
+      protocol:
+        "Target secondary anxiety and perfectionism-procrastination loops through behavioral activation, graded exposure to avoided tasks (5-minute 'ugly first draft'), and neurodiversity-affirming psychoeducation.",
+      activities: [
+        "Separate moral self-worth from executive performance glitches."
+      ],
+      goal: "Decrease task-avoidance anxiety ratings and increase self-initiated start rate on avoided tasks."
     }
   };
-}
 
-function onLoad() {
-  addHandlers(document.getElementById('nameColumnHeader'), 0);
-  addHandlers(document.getElementById('sizeColumnHeader'), 1);
-  addHandlers(document.getElementById('dateColumnHeader'), 2);
-}
+  const PRESETS = {
+    child_cluttering: {
+      patientLabel: "Case L.K. (7 yrs)",
+      ageGroup: "child",
+      presentation: "combined",
+      severity: "moderate",
+      medStatus: "open_multimodal",
+      primarySetting: "home_school",
+      deliveryFormat: "individual",
+      traits: ["dcd_motor", "hyperactivity_restless", "working_memory", "inhibition", "pragmatic_lang", "cluttering", "disfluencies", "emotional_dysreg"],
+      customGoal: "Improve classroom turn-taking, reduce rapid cluttered speech so peers understand him, and reduce handwriting meltdowns."
+    },
+    teen_inattentive: {
+      patientLabel: "Case M.R. (15 yrs)",
+      ageGroup: "adolescent",
+      presentation: "inattentive",
+      severity: "moderate",
+      medStatus: "on_meds",
+      primarySetting: "home_school",
+      deliveryFormat: "individual",
+      traits: ["sleep_circadian", "working_memory", "time_blindness", "metacognition", "cds_slow", "narrative_discourse", "receptive_dld", "ran_retrieval", "anxiety_mood"],
+      customGoal: "Fix late-night sleep delay, organize multi-paragraph essays without freezing, and stop losing homework deadlines."
+    },
+    adult_exec: {
+      patientLabel: "Case D.S. (28 yrs)",
+      ageGroup: "adult",
+      presentation: "combined",
+      severity: "moderate",
+      medStatus: "on_meds",
+      primarySetting: "university_work",
+      deliveryFormat: "individual",
+      traits: ["sleep_circadian", "working_memory", "inhibition", "time_blindness", "metacognition", "pragmatic_lang", "prosody_volume", "emotional_dysreg"],
+      customGoal: "Stop arriving late to morning standups, reduce interrupting colleagues in meetings, and finish quarterly reports on schedule."
+    }
+  };
 
-window.addEventListener('DOMContentLoaded', onLoad);
-</script>
+  function buildFoundation(input) {
+    const { ageGroup, severity, medStatus, deliveryFormat } = input;
+    const foundations = [];
 
-<style>
+    if (ageGroup === "preschool") {
+      foundations.push({
+        heading: "Primary Guideline Anchor — Preschool (Ages 4–5)",
+        detail:
+          "Per AAP Clinical Practice Guidelines (Wolraich et al., 2019) and Pelham's behavioral framework, <strong>evidence-based Behavioral Parent Training (BPT)</strong> and behavioral classroom management are <strong>first-line</strong> before considering pharmacotherapy. Medication is reserved only for severe impairment unresponsive to behavioral intervention.",
+        cite: "Wolraich et al., 2019 (Pediatrics); Pelham & Fabiano, 2008"
+      });
+    } else if (ageGroup === "child") {
+      foundations.push({
+        heading: "Primary Guideline Anchor — School-Age Child (Ages 6–11)",
+        detail:
+          "The NIMH MTA Study (1999) and AAP Guidelines (2019) support <strong>multimodal treatment</strong>: structured Behavioral Parent Training + Classroom Behavioral Management (Daily Report Card), combined with medical evaluation for stimulant pharmacotherapy (methylphenidate generally preferred first-choice in youth; Cortese et al., 2018) when severity is moderate-to-severe.",
+        cite: "MTA Cooperative Group, 1999; Wolraich et al., 2019; Cortese et al., 2018"
+      });
+    } else if (ageGroup === "adolescent") {
+      foundations.push({
+        heading: "Primary Guideline Anchor — Adolescent (Ages 12–17)",
+        detail:
+          "Adolescent care shifts toward collaborative autonomy: motivational interviewing, teen-owned organizational/metacognitive systems (STAND / Solanto-style TOP skills), academic accommodations, and carefully titrated pharmacotherapy (if clinically indicated and consented) with driving/sleep monitoring.",
+        cite: "Wolraich et al., 2019; NICE NG87; Sibley et al."
+      });
+    } else {
+      foundations.push({
+        heading: "Primary Guideline Anchor — Adult (Ages 18+)",
+        detail:
+          "Per NICE NG87 and landmark RCTs (Safren et al., 2010 JAMA; Solanto et al., 2010 Am. J. Psychiatry), adult care pairs individualized <strong>CBT for Adult ADHD</strong> and/or <strong>Metacognitive Therapy (MCT)</strong> with workplace/university accommodations. When pharmacotherapy is part of care, amphetamines/methylphenidate show highest short-term efficacy (Cortese et al., 2018), while CBT builds skills medication alone does not teach.",
+        cite: "Safren et al., 2010; Solanto et al., 2010; Cortese et al., 2018; NICE NG87"
+      });
+    }
 
-  h1 {
-    border-bottom: 1px solid #c0c0c0;
-    margin-bottom: 10px;
-    padding-bottom: 10px;
-    white-space: nowrap;
+    if (medStatus === "non_pharm") {
+      foundations.push({
+        heading: "Non-Pharmacological Preference Honored",
+        detail:
+          "Plan prioritizes high-density behavioral structuring, environmental externalization, sleep/aerobic optimization, and targeted SLP/OT skill training. Note: if severe impairment persists after 8–12 weeks of faithful psychosocial care, revisit medical consultation per NICE NG87.",
+        cite: "NICE NG87; Faraone et al., 2021"
+      });
+    } else if (medStatus === "on_meds") {
+      foundations.push({
+        heading: "Skill-Building Augmentation on Stable Medication",
+        detail:
+          "Directly mirrors Safren et al. (2010) eligibility: pharmacotherapy reduces core neurochemical noise, creating a therapeutic window to consolidate executive habits, pragmatic communication, and speech pacing.",
+        cite: "Safren et al., 2010 (JAMA)"
+      });
+    } else {
+      foundations.push({
+        heading: "Multimodal Evaluation Pathway",
+        detail:
+          `Severity (${severity}) + ${deliveryFormat} delivery supports parallel psychoeducation, environmental structuring, and physician consultation (pediatrician/psychiatrist) to evaluate risk-benefit of medication alongside skill therapy.`,
+        cite: "MTA Cooperative Group, 1999; Cortese et al., 2018"
+      });
+    }
+
+    return foundations;
   }
 
-  table {
-    border-collapse: collapse;
+  function buildAccommodations(input) {
+    const items = [];
+    if (input.primarySetting === "home_school") {
+      items.push("Classroom seating near instruction source / away from high-traffic distraction zones; discrete non-verbal teacher check-in cue.");
+      items.push("Written + visual 1–2 step task checklists on desk; chunked assignments with interim checkpoints rather than single distant deadlines.");
+      items.push("Section 504 / IEP consideration: extended test time (1.5x), quiet testing room, movement breaks, and keyboarding/speech-to-text if motor/written expression is impacted.");
+      items.push("Home: 'Launch Pad' by front door for backpack/keys, visual evening routine chart, and immediate positive reinforcement ratios (4:1 praise-to-correction).");
+    } else if (input.primarySetting === "university_work") {
+      items.push("Workplace/University ADA / NICE adjustments: written meeting agendas & action-item recaps, noise-canceling headphones or quiet focus blocks.");
+      items.push("Recorded lectures / AI-assisted meeting transcripts to offset working-memory and receptive encoding drops.");
+      items.push("Asynchronous check-ins with supervisor/academic coach twice weekly to break long projects into visible milestones.");
+    } else {
+      items.push("Structured peer-group playdates or communication clubs with clear turn-taking games and adult/clinician coaching fades.");
+      items.push("Home & clinic visual pacing boards, predictable transitions with 5-minute countdown warnings, and strengths-based feedback.");
+    }
+    return items;
   }
 
-  th {
-    cursor: pointer;
+  function generatePlan(input) {
+    const selectedTraits = input.traits.length ? input.traits : ["working_memory"];
+    const modules = selectedTraits.map((key) => TRAIT_MODULES[key]).filter(Boolean);
+    const foundations = buildFoundation(input);
+    const accommodations = buildAccommodations(input);
+
+    const hasSpeechOrLang = selectedTraits.some((t) =>
+      ["pragmatic_lang", "narrative_discourse", "receptive_dld", "cluttering", "disfluencies", "prosody_volume", "ran_retrieval"].includes(t)
+    );
+    const hasMotorOrSleep = selectedTraits.some((t) => ["dcd_motor", "sleep_circadian"].includes(t));
+
+    const team = ["Behavioral Therapist / Psychologist (ADHD-trained)"];
+    if (input.medStatus !== "non_pharm" && input.ageGroup !== "preschool") {
+      team.push("Prescribing Physician (Psychiatrist / Developmental Pediatrician)");
+    }
+    if (hasSpeechOrLang) team.push("Speech-Language Pathologist (SLP — Pragmatics & Fluency/Cluttering)");
+    if (selectedTraits.includes("dcd_motor")) team.push("Occupational Therapist (OT — CO-OP / Fine & Gross Motor)");
+    if (input.primarySetting === "home_school") team.push("Parents / Caregivers + School Teacher / SEN Coordinator");
+    if (hasMotorOrSleep && selectedTraits.includes("sleep_circadian")) team.push("Sleep / Primary Care Review (DLMO / RLS Ferritin Check)");
+
+    const roadmap = [
+      {
+        phase: "Weeks 1–3: Foundation & Externalization",
+        focus:
+          "Psychoeducation (destigmatizing neurobiology), baseline tracking, environmental setup (visual timers, planner, sleep anchor), and caregiver/teacher or workplace alignment."
+      },
+      {
+        phase: "Weeks 4–8: Targeted Skill Acquisition",
+        focus:
+          `Active weekly sessions across ${modules.length} selected domain module(s)${hasSpeechOrLang ? " including SLP pragmatic/fluency practice" : ""}${selectedTraits.includes("dcd_motor") ? " and OT motor strategies" : ""}. High-frequency reinforcement & cueing.`
+      },
+      {
+        phase: "Weeks 9–12: Generalization & Metacognitive Calibration",
+        focus:
+          "Fade external prompts toward self-monitoring checklists, stress-test skills in real classrooms/meetings/social settings, measure SMART targets, and establish relapse-prevention maintenance."
+      }
+    ];
+
+    const citationsUsed = Array.from(
+      new Set([
+        ...foundations.map((f) => f.cite),
+        ...modules.map((m) => m.evidence)
+      ])
+    );
+
+    return {
+      input,
+      foundations,
+      team,
+      modules,
+      accommodations,
+      roadmap,
+      citationsUsed
+    };
   }
 
-  td.detailsColumn {
-    padding-inline-start: 2em;
-    text-align: end;
-    white-space: nowrap;
+  function toMarkdown(plan) {
+    const { input, foundations, team, modules, accommodations, roadmap, citationsUsed } = plan;
+    const lines = [
+      `# Customized Evidence-Based ADHD Therapy Program`,
+      `- **Patient:** ${input.patientLabel || "Unspecified Case"}`,
+      `- **Developmental Stage:** ${input.ageGroup} | **Presentation:** ${input.presentation} | **Severity:** ${input.severity}`,
+      `- **Setting:** ${input.primarySetting} | **Format:** ${input.deliveryFormat} | **Pharmacotherapy Status:** ${input.medStatus}`,
+      input.customGoal ? `- **Patient/Family Goal:** ${input.customGoal}` : "",
+      "",
+      `## 1. Clinical Guideline Anchor`,
+      ...foundations.map((f) => `- **${f.heading}:** ${f.detail.replace(/<[^>]+>/g, "")} *(${f.cite})*`),
+      "",
+      `## 2. Recommended Multidisciplinary Team`,
+      ...team.map((t) => `- ${t}`),
+      "",
+      `## 3. Tailored Intervention Modules (${modules.length})`,
+      ...modules.flatMap((m, i) => [
+        `### ${i + 1}. ${m.title} [${m.domain}]`,
+        `- **Evidence Base:** ${m.evidence}`,
+        `- **Protocol:** ${m.protocol}`,
+        ...m.activities.map((a) => `  - Activity: ${a}`),
+        `- **Measurable Goal:** ${m.goal}`,
+        ""
+      ]),
+      `## 4. 12-Week Phased Roadmap`,
+      ...roadmap.map((r) => `- **${r.phase}:** ${r.focus}`),
+      "",
+      `## 5. Environmental & Accommodation Toolkit`,
+      ...accommodations.map((a) => `- ${a}`),
+      "",
+      `## 6. Evidence Citations Supporting This Plan`,
+      ...citationsUsed.map((c) => `- ${c}`),
+      "",
+      `> *Educational clinical-planning synthesis only; finalize diagnosis and medical decisions with licensed clinicians.*`
+    ];
+    return lines.filter((l) => l !== "").join("\n");
   }
 
-  a.icon {
-    padding-inline-start: 1.5em;
-    text-decoration: none;
-    user-select: auto;
-  }
-
-  a.icon:hover {
-    text-decoration: underline;
-  }
-
-  a.file {
-    background : url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAABnRSTlMAAAAAAABupgeRAAABEElEQVR42nRRx3HDMBC846AHZ7sP54BmWAyrsP588qnwlhqw/k4v5ZwWxM1hzmGRgV1cYqrRarXoH2w2m6qqiqKIR6cPtzc3xMSML2Te7XZZlnW7Pe/91/dX47WRBHuA9oyGmRknzGDjab1ePzw8bLfb6WRalmW4ip9FDVpYSWZgOp12Oh3nXJ7nxoJSGEciteP9y+fH52q1euv38WosqA6T2gGOT44vry7BEQtJkMAMMpa6JagAMcUfWYa4hkkzAc7fFlSjwqCoOUYAF5RjHZPVCFBOtSBGfgUDji3c3jpibeEMQhIMh8NwshqyRsBJgvF4jMs/YlVR5KhgNpuBLzk0OcUiR3CMhcPaOzsZiAAA/AjmaB3WZIkAAAAASUVORK5CYII=") left top no-repeat;
-  }
-
-  a.dir {
-    background : url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABt0lEQVR42oxStZoWQRCs2cXdHTLcHZ6EjAwnQWIkJyQlRt4Cd3d3d1n5d7q7ju1zv/q+mh6taQsk8fn29kPDRo87SDMQcNAUJgIQkBjdAoRKdXjm2mOH0AqS+PlkP8sfp0h93iu/PDji9s2FzSSJVg5ykZqWgfGRr9rAAAQiDFoB1OfyESZEB7iAI0lHwLREQBcQQKqo8p+gNUCguwCNAAUQAcFOb0NNGjT+BbUC2YsHZpWLhC6/m0chqIoM1LKbQIIBwlTQE1xAo9QDGDPYf6rkTpPc92gCUYVJAZjhyZltJ95f3zuvLYRGWWCUNkDL2333McBh4kaLlxg+aTmyL7c2xTjkN4Bt7oE3DBP/3SRz65R/bkmBRPGzcRNHYuzMjaj+fdnaFoJUEdTSXfaHbe7XNnMPyqryPcmfY+zURaAB7SHk9cXSH4fQ5rojgCAVIuqCNWgRhLYLhJB4k3iZfIPtnQiCpjAzeBIRXMA6emAqoEbQSoDdGxFUrxS1AYcpaNbBgyQBGJEOnYOeENKR/iAd1npusI4C75/c3539+nbUjOgZV5CkAU27df40lH+agUdIuA/EAgDmZnwZlhDc0wAAAABJRU5ErkJggg==") left top no-repeat;
-  }
-
-  a.up {
-    background : url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACM0lEQVR42myTA+w1RxRHz+zftmrbdlTbtq04qRGrCmvbDWp9tq3a7tPcub8mj9XZ3eHOGQdJAHw77/LbZuvnWy+c/CIAd+91CMf3bo+bgcBiBAGIZKXb19/zodsAkFT+3px+ssYfyHTQW5tr05dCOf3xN49KaVX9+2zy1dX4XMk+5JflN5MBPL30oVsvnvEyp+18Nt3ZAErQMSFOfelCFvw0HcUloDayljZkX+MmamTAMTe+d+ltZ+1wEaRAX/MAnkJdcujzZyErIiVSzCEvIiq4O83AG7LAkwsfIgAnbncag82jfPPdd9RQyhPkpNJvKJWQBKlYFmQA315n4YPNjwMAZYy0TgAweedLmLzTJSTLIxkWDaVCVfAbbiKjytgmm+EGpMBYW0WwwbZ7lL8anox/UxekaOW544HO0ANAshxuORT/RG5YSrjlwZ3lM955tlQqbtVMlWIhjwzkAVFB8Q9EAAA3AFJ+DR3DO/Pnd3NPi7H117rAzWjpEs8vfIqsGZpaweOfEAAFJKuM0v6kf2iC5pZ9+fmLSZfWBVaKfLLNOXj6lYY0V2lfyVCIsVzmcRV9Y0fx02eTaEwhl2PDrXcjFdYRAohQmS8QEFLCLKGYA0AeEakhCCFDXqxsE0AQACgAQp5w96o0lAXuNASeDKWIvADiHwigfBINpWKtAXJvCEKWgSJNbRvxf4SmrnKDpvZavePu1K/zu/due1X/6Nj90MBd/J2Cic7WjBp/jUdIuA8AUtd65M+PzXIAAAAASUVORK5CYII=") left top no-repeat;
-  }
-
-  html[dir=rtl] a {
-    background-position-x: right;
-  }
-
-  #parentDirLinkBox {
-    margin-bottom: 10px;
-    padding-bottom: 10px;
-  }
-</style>
-
-<title id="title">Index of C:\Users\USER\.gemini\antigravity\scratch\adhd-research-atlas\</title>
-
-</head>
-
-<body>
-
-<h1 id="header">Index of C:\Users\USER\.gemini\antigravity\scratch\adhd-research-atlas\</h1>
-
-<div id="parentDirLinkBox" style="display: block;">
-  <a id="parentDirLink" class="icon up" href="file:///C:/Users/USER/.gemini/antigravity/scratch/">
-    <span id="parentDirText">[parent directory]</span>
-  </a>
-</div>
-
-<table>
-  <thead>
-    <tr class="header" id="theader">
-      <th id="nameColumnHeader" tabindex="0" role="button">Name</th>
-      <th id="sizeColumnHeader" class="detailsColumn" tabindex="0" role="button">
-        Size
-      </th>
-      <th id="dateColumnHeader" class="detailsColumn" tabindex="0" role="button">
-        Date Modified
-      </th>
-    </tr>
-  </thead>
-  <tbody id="tbody">
-  <tr><td data-value="app.js"><a class="icon file" draggable="true" href="file:///C:/Users/USER/.gemini/antigravity/scratch/adhd-research-atlas/app.js">app.js</a></td><td class="detailsColumn" data-value="26519">25.9 kB</td><td class="detailsColumn" data-value="1796816377">12/9/26, 5:09:37 PM</td></tr><tr><td data-value="data.js"><a class="icon file" draggable="true" href="file:///C:/Users/USER/.gemini/antigravity/scratch/adhd-research-atlas/data.js">data.js</a></td><td class="detailsColumn" data-value="50375">49.2 kB</td><td class="detailsColumn" data-value="1796816316">12/9/26, 5:08:36 PM</td></tr><tr><td data-value="index.html"><a class="icon file" draggable="true" href="file:///C:/Users/USER/.gemini/antigravity/scratch/adhd-research-atlas/index.html">index.html</a></td><td class="detailsColumn" data-value="37880">37.0 kB</td><td class="detailsColumn" data-value="1796816225">12/9/26, 5:07:05 PM</td></tr><tr><td data-value="README.md"><a class="icon file" draggable="true" href="file:///C:/Users/USER/.gemini/antigravity/scratch/adhd-research-atlas/README.md">README.md</a></td><td class="detailsColumn" data-value="2617">2.6 kB</td><td class="detailsColumn" data-value="1796816429">12/9/26, 5:10:29 PM</td></tr><tr><td data-value="styles.css"><a class="icon file" draggable="true" href="file:///C:/Users/USER/.gemini/antigravity/scratch/adhd-research-atlas/styles.css">styles.css</a></td><td class="detailsColumn" data-value="25152">24.6 kB</td><td class="detailsColumn" data-value="1796816225">12/9/26, 5:07:05 PM</td></tr><tr><td data-value="therapy-engine.js"><a class="icon file" draggable="true" href="file:///C:/Users/USER/.gemini/antigravity/scratch/adhd-research-atlas/therapy-engine.js">therapy-engine.js</a></td><td class="detailsColumn" data-value="24889">24.3 kB</td><td class="detailsColumn" data-value="1796816316">12/9/26, 5:08:36 PM</td></tr></tbody>
-</table>
-
-
-
-
-<script>// Copyright 2012 The Chromium Authors
-// Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
-"use strict";var loadTimeData;class LoadTimeData{constructor(){this.data_=null}set data(value){expect(!this.data_,"Re-setting data.");this.data_=value}valueExists(id){return id in this.data_}getValue(id){expect(this.data_,"No data. Did you remember to include strings.js?");const value=this.data_[id];expect(typeof value!=="undefined","Could not find value for "+id);return value}getString(id){const value=this.getValue(id);expectIsType(id,value,"string");return value}getStringF(id,var_args){const value=this.getString(id);if(!value){return""}const args=Array.prototype.slice.call(arguments);args[0]=value;return this.substituteString.apply(this,args)}substituteString(label,var_args){const varArgs=arguments;return label.replace(/\$(.|$|\n)/g,(function(m){expect(m.match(/\$[$1-9]/),"Unescaped $ found in localized string.");return m==="$$"?"$":varArgs[m[1]]}))}getBoolean(id){const value=this.getValue(id);expectIsType(id,value,"boolean");return value}getInteger(id){const value=this.getValue(id);expectIsType(id,value,"number");expect(value===Math.floor(value),"Number isn't integer: "+value);return value}overrideValues(replacements){expect(typeof replacements==="object","Replacements must be a dictionary object.");for(const key in replacements){this.data_[key]=replacements[key]}}}function expect(condition,message){if(!condition){throw new Error("Unexpected condition on "+document.location.href+": "+message)}}function expectIsType(id,value,type){expect(typeof value===type,"["+value+"] ("+id+") is not a "+type)}expect(!loadTimeData,"should only include this file once");loadTimeData=new LoadTimeData;window.loadTimeData=loadTimeData;console.warn("crbug/1173575, non-JS module files deprecated.");</script><script>loadTimeData.data = {"header":"Index of LOCATION","headerDateModified":"Date Modified","headerName":"Name","headerSize":"Size","language":"en","parentDirText":"[parent directory]","textdirection":"ltr"};</script><script>start("C:\\Users\\USER\\.gemini\\antigravity\\scratch\\adhd-research-atlas\\");</script>
-<script>onHasParentDirectory();</script>
-<script>addRow("app.js","app.js",0,26519,"25.9 kB",1796816377,"12/9/26, 5:09:37 PM");</script>
-<script>addRow("data.js","data.js",0,50375,"49.2 kB",1796816316,"12/9/26, 5:08:36 PM");</script>
-<script>addRow("index.html","index.html",0,37880,"37.0 kB",1796816225,"12/9/26, 5:07:05 PM");</script>
-<script>addRow("README.md","README.md",0,2617,"2.6 kB",1796816429,"12/9/26, 5:10:29 PM");</script>
-<script>addRow("styles.css","styles.css",0,25152,"24.6 kB",1796816225,"12/9/26, 5:07:05 PM");</script>
-<script>addRow("therapy-engine.js","therapy-engine.js",0,24889,"24.3 kB",1796816316,"12/9/26, 5:08:36 PM");</script>
-</body></html>
+  return {
+    PRESETS,
+    generatePlan,
+    toMarkdown
+  };
+})();

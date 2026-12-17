@@ -1,238 +1,678 @@
-<!DOCTYPE html>
-<!-- saved from url=(0070)file:///C:/Users/USER/.gemini/antigravity/scratch/adhd-research-atlas/ -->
-<html dir="ltr" lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+(function () {
+  const DATA = window.ADHD_DATA;
+  const ENGINE = window.THERAPY_ENGINE;
 
-<meta name="color-scheme" content="light dark">
-<meta name="google" value="notranslate">
-
-<script>
-function addRow(name, url, isdir,
-    size, size_string, date_modified, date_modified_string) {
-  if (name == "." || name == "..")
-    return;
-
-  var root = document.location.pathname;
-  if (root.substr(-1) !== "/")
-    root += "/";
-
-  var tbody = document.getElementById("tbody");
-  var row = document.createElement("tr");
-  var file_cell = document.createElement("td");
-  var link = document.createElement("a");
-
-  link.className = isdir ? "icon dir" : "icon file";
-
-  if (isdir) {
-    name = name + "/";
-    url = url + "/";
-    size = 0;
-    size_string = "";
-  } else {
-    link.draggable = "true";
-    link.addEventListener("dragstart", onDragStart, false);
-  }
-  link.innerText = name;
-  link.href = root + url;
-
-  file_cell.dataset.value = name;
-  file_cell.appendChild(link);
-
-  row.appendChild(file_cell);
-  row.appendChild(createCell(size, size_string));
-  row.appendChild(createCell(date_modified, date_modified_string));
-
-  tbody.appendChild(row);
-}
-
-function onDragStart(e) {
-  var el = e.srcElement;
-  var name = el.innerText.replace(":", "");
-  var download_url_data = "application/octet-stream:" + name + ":" + el.href;
-  e.dataTransfer.setData("DownloadURL", download_url_data);
-  e.dataTransfer.effectAllowed = "copy";
-}
-
-function createCell(value, text) {
-  var cell = document.createElement("td");
-  cell.setAttribute("class", "detailsColumn");
-  cell.dataset.value = value;
-  cell.innerText = text;
-  return cell;
-}
-
-function start(location) {
-  var header = document.getElementById("header");
-  header.innerText = header.innerText.replace("LOCATION", location);
-
-  document.getElementById("title").innerText = header.innerText;
-}
-
-function onHasParentDirectory() {
-  var box = document.getElementById("parentDirLinkBox");
-  box.style.display = "block";
-
-  var root = document.location.pathname;
-  if (!root.endsWith("/"))
-    root += "/";
-
-  var link = document.getElementById("parentDirLink");
-  link.href = root + "..";
-}
-
-function sortTable(column) {
-  var theader = document.getElementById("theader");
-  var oldOrder = theader.cells[column].dataset.order || '1';
-  oldOrder = parseInt(oldOrder, 10)
-  var newOrder = 0 - oldOrder;
-  theader.cells[column].dataset.order = newOrder;
-
-  var tbody = document.getElementById("tbody");
-  var rows = tbody.rows;
-  var list = [], i;
-  for (i = 0; i < rows.length; i++) {
-    list.push(rows[i]);
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 
-  list.sort(function(row1, row2) {
-    var a = row1.cells[column].dataset.value;
-    var b = row2.cells[column].dataset.value;
-    if (column) {
-      a = parseInt(a, 10);
-      b = parseInt(b, 10);
-      return a > b ? newOrder : a < b ? oldOrder : 0;
+  /* 1. Reading Aids & Progress */
+  function initReadingControls() {
+    const progressBar = document.getElementById("readingProgressBar");
+    const themeBtn = document.getElementById("themeToggleBtn");
+    const focusBtn = document.getElementById("focusSpacingBtn");
+
+    window.addEventListener("scroll", () => {
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docHeight > 0 ? Math.min(100, (window.scrollY / docHeight) * 100) : 0;
+      progressBar.style.width = `${pct}%`;
+    });
+
+    themeBtn.addEventListener("click", () => {
+      document.body.classList.toggle("dark-mode");
+      const isDark = document.body.classList.contains("dark-mode");
+      themeBtn.textContent = isDark ? "Light Mode" : "Dark Mode";
+      themeBtn.classList.toggle("active", isDark);
+    });
+
+    focusBtn.addEventListener("click", () => {
+      document.body.classList.toggle("focus-reading");
+      focusBtn.classList.toggle("active", document.body.classList.contains("focus-reading"));
+    });
+
+    // Scrollspy for top nav
+    const navLinks = Array.from(document.querySelectorAll(".primary-nav a"));
+    const sections = navLinks
+      .map((a) => document.querySelector(a.getAttribute("href")))
+      .filter(Boolean);
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            navLinks.forEach((link) => {
+              link.classList.toggle("active", link.getAttribute("href") === `#${entry.target.id}`);
+            });
+          }
+        });
+      },
+      { rootMargin: "-25% 0px -65% 0px" }
+    );
+    sections.forEach((s) => observer.observe(s));
+  }
+
+  /* 2. Myth vs Evidence */
+  function initMyths() {
+    const grid = document.getElementById("mythGrid");
+    grid.innerHTML = DATA.myths
+      .map(
+        (m, idx) => `
+      <div class="myth-item" data-idx="${idx}" tabindex="0" role="button" aria-expanded="false">
+        <div class="myth-top">
+          <span>"${escapeHtml(m.myth)}"</span>
+          <span class="myth-tag">Myth</span>
+        </div>
+        <div class="myth-evidence">
+          <strong>Empirical Reality:</strong> ${escapeHtml(m.evidence)}
+        </div>
+      </div>`
+      )
+      .join("");
+
+    grid.querySelectorAll(".myth-item").forEach((el) => {
+      const toggle = () => {
+        const open = el.classList.toggle("revealed");
+        el.setAttribute("aria-expanded", String(open));
+        el.querySelector(".myth-tag").textContent = open ? "Evidence" : "Myth";
+      };
+      el.addEventListener("click", toggle);
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggle();
+        }
+      });
+    });
+  }
+
+  /* 3. DSM-5-TR Symptom Explorer */
+  function initSymptomExplorer() {
+    let activeDomain = "all";
+    let activeAge = "child";
+
+    const listEl = document.getElementById("symptomList");
+    const bannerEl = document.getElementById("symptomThresholdBanner");
+
+    function render() {
+      const thresholdText =
+        activeAge === "child"
+          ? "<strong>Children &amp; Adolescents (&le; 16 years):</strong> Requires <strong>&ge; 6 of 9</strong> symptoms in Inattention and/or Hyperactivity-Impulsivity, persisting &ge; 6 months, with several symptoms present before age 12 across &ge; 2 settings."
+          : "<strong>Older Adolescents &amp; Adults (&ge; 17 years):</strong> Diagnostic threshold drops to <strong>&ge; 5 of 9</strong> symptoms per domain (DSM-5-TR), recognizing developmental shifts in adult presentation (e.g., internal restlessness replacing climbing).";
+      bannerEl.innerHTML = thresholdText;
+
+      const items = DATA.dsmSymptoms.filter((s) => activeDomain === "all" || s.domain === activeDomain);
+      listEl.innerHTML = items
+        .map(
+          (s) => `
+        <div class="symptom-card">
+          <div class="symptom-meta">
+            <span>${escapeHtml(s.id)}</span>
+            <span class="${s.domain === "inattention" ? "domain-inatt" : "domain-hyper"}">${
+            s.domain === "inattention" ? "Inattention" : "Hyperactivity-Impulsivity"
+          }</span>
+          </div>
+          <p>${escapeHtml(s.text)}</p>
+          ${
+            activeAge === "adult"
+              ? `<div class="symptom-adult-note"><strong>Adult / Teen Manifestation:</strong> ${escapeHtml(s.adultNote)}</div>`
+              : ""
+          }
+        </div>`
+        )
+        .join("");
     }
 
-    // Column 0 is text.
-    if (a > b)
-      return newOrder;
-    if (a < b)
-      return oldOrder;
-    return 0;
-  });
+    document.getElementById("symptomDomainFilter").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-domain]");
+      if (!btn) return;
+      activeDomain = btn.dataset.domain;
+      e.currentTarget.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      render();
+    });
 
-  // Appending an existing child again just moves it.
-  for (i = 0; i < list.length; i++) {
-    tbody.appendChild(list[i]);
+    document.getElementById("symptomAgeToggle").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-age]");
+      if (!btn) return;
+      activeAge = btn.dataset.age;
+      e.currentTarget.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      render();
+    });
+
+    render();
   }
-}
 
-// Add event handlers to column headers.
-function addHandlers(element, column) {
-  element.onclick = (e) => sortTable(column);
-  element.onkeydown = (e) => {
-    if (e.key == 'Enter' || e.key == ' ') {
-      sortTable(column);
+  /* 4. Prevalence Benchmarks & Simulator */
+  function initPrevalence() {
+    const chartEl = document.getElementById("prevalenceChart");
+    chartEl.innerHTML = DATA.prevalenceBenchmarks
+      .map(
+        (b) => `
+      <div class="bar-row">
+        <div class="bar-row-head">
+          <span>${escapeHtml(b.label)}</span>
+          <span>${b.rate}%</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${Math.min(100, (b.rate / 8) * 100)}%"></div>
+        </div>
+        <div class="bar-sub">${escapeHtml(b.note)}</div>
+      </div>`
+      )
+      .join("");
+
+    const critEl = document.getElementById("simCriteria");
+    const infEl = document.getElementById("simInformant");
+    const ageEl = document.getElementById("simAge");
+    const outEl = document.getElementById("simOutput");
+
+    function updateSim() {
+      const crit = critEl.value;
+      const inf = infEl.value;
+      const age = ageEl.value;
+
+      let rate = 5.29;
+      let headline = "DSM Child/Adolescent Standardized Baseline";
+      let explain = "Matches Polanczyk et al. (2007, 2014) pooled global child/adolescent estimate (~5.3%) with full diagnostic criteria and cross-setting impairment.";
+
+      if (age === "adult_persistent") {
+        rate = crit === "icd10" ? 1.1 : 2.58;
+        headline = "Persistent Adult ADHD (with Documented Childhood Onset)";
+        explain = "Song et al. (2021, J. Glob. Health) estimated 2.58% persistent adult ADHD globally (~139.8M adults); strict ICD-10 triad criteria yield lower figures.";
+      } else if (age === "adult_symptomatic") {
+        rate = 6.76;
+        headline = "Symptomatic Adult ADHD (Current Symptoms Regardless of Childhood Documentation)";
+        explain = "Song et al. (2021) estimated 6.76% (~366.3M adults) meet current symptom thresholds when retrospective childhood confirmation is unavailable.";
+      } else {
+        if (crit === "icd10") {
+          rate = inf === "single" ? 2.4 : 1.6;
+          headline = "Restrictive ICD-10 Hyperkinetic Disorder Triad";
+          explain = "Because ICD-10 mandates simultaneous inattention, overactivity, and impulsivity before age 7, purely inattentive presentations are excluded—dropping measured rates to ~1.5–2%.";
+        } else if (crit === "screen") {
+          rate = inf === "single" ? 4.8 : 3.4;
+          headline = "Broad Multi-Disorder Child Psychiatric Survey";
+          explain = "Polanczyk et al. (2015, JCPP) showed multi-disorder interviews yield a lower pooled ADHD rate (3.4%) than ADHD-dedicated diagnostic protocols (5.3%).";
+        } else {
+          rate = inf === "single" ? 8.8 : 5.29;
+          headline = inf === "single" ? "Inflated Estimate (Missing Dual-Informant / Impairment Filter)" : "Standardized DSM Global Benchmark";
+          explain =
+            inf === "single"
+              ? "Polanczyk et al. (2007) found omitting strict cross-setting impairment or relying on a single rating scale significantly inflates prevalence estimates above the ~5.3% true benchmark."
+              : "Matches Polanczyk et al. (2007, 2014) pooled global child/adolescent estimate (~5.29%) with full diagnostic criteria.";
+        }
+      }
+
+      outEl.innerHTML = `
+        <div class="sim-rate">~${rate}%</div>
+        <strong>${escapeHtml(headline)}</strong>
+        <p class="small muted" style="margin:0.4rem 0 0">${escapeHtml(explain)}</p>
+      `;
+    }
+
+    [critEl, infEl, ageEl].forEach((el) => el.addEventListener("change", updateSim));
+    updateSim();
+  }
+
+  /* 5. Causes / Etiology & Brain Circuit SVG */
+  function initEtiology() {
+    const detailEl = document.getElementById("etiologyDetail");
+    const tabsEl = document.getElementById("etiologyTabs");
+
+    function renderTab(key) {
+      const d = DATA.etiologyTabs[key];
+      detailEl.innerHTML = `
+        <h3>${escapeHtml(d.title)}</h3>
+        <p>${escapeHtml(d.summary)}</p>
+        <ul class="evidence-list">
+          ${d.points.map((p) => `<li>${p}</li>`).join("")}
+        </ul>
+        <div class="cite-tag">${escapeHtml(d.citation)}</div>
+      `;
+    }
+
+    tabsEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-tab]");
+      if (!btn) return;
+      tabsEl.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      renderTab(btn.dataset.tab);
+    });
+    renderTab("genetics");
+
+    const svg = document.getElementById("brainCircuitSvg");
+    const nodeBox = document.getElementById("brainNodeInfo");
+
+    function renderNode(key) {
+      const n = DATA.brainNodes[key];
+      nodeBox.innerHTML = `<strong>${escapeHtml(n.name)}</strong><p style="margin:0.35rem 0 0">${escapeHtml(n.role)}</p>`;
+    }
+
+    svg.addEventListener("click", (e) => {
+      const g = e.target.closest(".brain-node");
+      if (!g) return;
+      svg.querySelectorAll(".brain-node").forEach((n) => n.classList.toggle("active", n === g));
+      renderNode(g.dataset.node);
+    });
+    renderNode("pfc");
+  }
+
+  /* 6. Historical Timeline */
+  function initHistory() {
+    const rail = document.getElementById("timelineRail");
+    const detail = document.getElementById("timelineDetail");
+
+    rail.innerHTML = DATA.historyEras
+      .map(
+        (era, i) => `
+      <button type="button" class="era-btn ${i === 0 ? "active" : ""}" data-idx="${i}">
+        <strong>${escapeHtml(era.year)}</strong>
+        <span>${escapeHtml(era.short)}</span>
+      </button>`
+      )
+      .join("");
+
+    function renderEra(idx) {
+      const era = DATA.historyEras[idx];
+      detail.innerHTML = `
+        <div class="badge badge-accent">${escapeHtml(era.year)} &bull; ${escapeHtml(era.author)}</div>
+        <h3 style="margin:0.65rem 0 0.5rem">${escapeHtml(era.title)}</h3>
+        <p style="margin:0">${escapeHtml(era.body)}</p>
+      `;
+    }
+
+    rail.addEventListener("click", (e) => {
+      const btn = e.target.closest(".era-btn");
+      if (!btn) return;
+      rail.querySelectorAll(".era-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      renderEra(Number(btn.dataset.idx));
+    });
+    renderEra(0);
+  }
+
+  /* 7. Classification Interactive Case Tester */
+  function initClassificationTester() {
+    const chkInatt = document.getElementById("chkInatt");
+    const chkHyper = document.getElementById("chkHyper");
+    const chkAge9 = document.getElementById("chkAge9");
+    const chkMulti = document.getElementById("chkMultiSetting");
+    const out = document.getElementById("caseClassifierResult");
+
+    function evaluate() {
+      const inatt = chkInatt.checked;
+      const hyperOnlyLow = chkHyper.checked; // true = only 2/9 hyperactive symptoms
+      const age9 = chkAge9.checked; // onset at age 9 (between 7 & 12)
+      const multi = chkMulti.checked;
+
+      const dsmPass = inatt && multi;
+      const icd11Pass = inatt && multi;
+      const icd10Pass = inatt && !hyperOnlyLow && !age9 && multi;
+
+      out.innerHTML = `
+        <div class="class-pill-box">
+          <strong>DSM-5-TR</strong>
+          <div class="${dsmPass ? "status-yes" : "status-no"}">${
+        dsmPass ? (hyperOnlyLow ? "Meets Criteria (Inattentive)" : "Meets Criteria (Combined)") : "Does Not Meet Criteria"
+      }</div>
+          <div class="muted">${age9 ? "Age 9 passes (<12 rule)." : "Childhood onset met."}</div>
+        </div>
+        <div class="class-pill-box">
+          <strong>ICD-11 (6A05)</strong>
+          <div class="${icd11Pass ? "status-yes" : "status-no"}">${
+        icd11Pass ? (hyperOnlyLow ? "6A05.0 Inattentive" : "6A05.2 Combined") : "Does Not Meet Criteria"
+      }</div>
+          <div class="muted">Clinical judgment + &lt;12 onset allows inattentive profile.</div>
+        </div>
+        <div class="class-pill-box">
+          <strong>ICD-10 (F90)</strong>
+          <div class="${icd10Pass ? "status-yes" : "status-no"}">${
+        icd10Pass ? "Meets F90 Hyperkinetic" : "Excluded from F90"
+      }</div>
+          <div class="muted">${
+            hyperOnlyLow
+              ? "Fails strict hyperactivity triad."
+              : age9
+              ? "Age 9 fails strict <7 onset."
+              : !multi
+              ? "Requires >1 setting."
+              : "Meets strict triad + <7 onset."
+          }</div>
+        </div>
+      `;
+    }
+
+    [chkInatt, chkHyper, chkAge9, chkMulti].forEach((c) => c.addEventListener("change", evaluate));
+    evaluate();
+  }
+
+  /* 8. General Characteristics (1-5) */
+  function initCharacteristics() {
+    const tabs = document.getElementById("charTabs");
+    const stage = document.getElementById("charContent");
+
+    function renderChar(key) {
+      const c = DATA.characteristics[key];
+      const modelsHtml = c.models
+        ? `<div class="model-compare-row">
+            ${c.models
+              .map(
+                (m) => `
+              <div class="char-card">
+                <h4>${escapeHtml(m.name)}</h4>
+                <ul class="evidence-list" style="margin-bottom:0">
+                  ${m.points.map((pt) => `<li class="small">${escapeHtml(pt)}</li>`).join("")}
+                </ul>
+              </div>`
+              )
+              .join("")}
+          </div>`
+        : "";
+
+      stage.innerHTML = `
+        <h3>${escapeHtml(c.title)}</h3>
+        <p class="muted">${escapeHtml(c.intro)}</p>
+        <div class="char-subgrid">
+          ${c.cards
+            .map(
+              (card) => `
+            <article class="char-card">
+              <h4>${escapeHtml(card.heading)}</h4>
+              <p class="small">${escapeHtml(card.body)}</p>
+              <div class="cite-tag" style="display:inline-block; white-space:normal;">Mechanism: ${escapeHtml(card.mechanism)}</div>
+            </article>`
+            )
+            .join("")}
+        </div>
+        ${modelsHtml}
+      `;
+    }
+
+    tabs.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-char]");
+      if (!btn) return;
+      tabs.querySelectorAll(".char-tab").forEach((b) => b.classList.toggle("active", b === btn));
+      renderChar(btn.dataset.char);
+    });
+    renderChar("physical");
+  }
+
+  /* 9. Therapy Pillars & Customized Therapy Generator */
+  function initTherapySection() {
+    const pillarsGrid = document.getElementById("therapyPillarsGrid");
+    pillarsGrid.innerHTML = DATA.therapyPillars
+      .map(
+        (p) => `
+      <article class="pillar-card">
+        <span class="badge badge-accent">${escapeHtml(p.badge)}</span>
+        <h3 style="margin-top:0.6rem">${escapeHtml(p.title)}</h3>
+        <p class="small muted" style="margin:0">${escapeHtml(p.text)}</p>
+      </article>`
+      )
+      .join("");
+
+    const form = document.getElementById("therapyForm");
+    const outputEl = document.getElementById("generatedPlanContainer");
+    let currentPlan = null;
+
+    function readForm() {
+      const traits = Array.from(form.querySelectorAll('input[name="traits"]:checked')).map((c) => c.value);
+      return {
+        patientLabel: document.getElementById("patientLabel").value.trim(),
+        ageGroup: document.getElementById("ageGroup").value,
+        presentation: document.getElementById("presentation").value,
+        severity: document.getElementById("severity").value,
+        medStatus: document.getElementById("medStatus").value,
+        primarySetting: document.getElementById("primarySetting").value,
+        deliveryFormat: document.getElementById("deliveryFormat").value,
+        traits,
+        customGoal: document.getElementById("customGoal").value.trim()
+      };
+    }
+
+    function applyPreset(presetKey) {
+      const p = ENGINE.PRESETS[presetKey];
+      if (!p) return;
+      document.getElementById("patientLabel").value = p.patientLabel;
+      document.getElementById("ageGroup").value = p.ageGroup;
+      document.getElementById("presentation").value = p.presentation;
+      document.getElementById("severity").value = p.severity;
+      document.getElementById("medStatus").value = p.medStatus;
+      document.getElementById("primarySetting").value = p.primarySetting;
+      document.getElementById("deliveryFormat").value = p.deliveryFormat;
+      document.getElementById("customGoal").value = p.customGoal;
+      form.querySelectorAll('input[name="traits"]').forEach((cb) => {
+        cb.checked = p.traits.includes(cb.value);
+      });
+      renderPlan();
+    }
+
+    function renderPlan() {
+      const input = readForm();
+      currentPlan = ENGINE.generatePlan(input);
+      const { foundations, team, modules, accommodations, roadmap, citationsUsed } = currentPlan;
+
+      outputEl.innerHTML = `
+        <div class="plan-section-box">
+          <h5>Patient Clinical Snapshot &amp; Priorities</h5>
+          <div><strong>Case:</strong> ${escapeHtml(input.patientLabel || "Individualized Profile")}</div>
+          ${input.customGoal ? `<div class="small" style="margin-top:0.35rem"><strong>Target Goal:</strong> ${escapeHtml(input.customGoal)}</div>` : ""}
+          <div class="plan-summary-tags">
+            <span class="pill">Stage: ${escapeHtml(input.ageGroup)}</span>
+            <span class="pill">Presentation: ${escapeHtml(input.presentation)}</span>
+            <span class="pill">Severity: ${escapeHtml(input.severity)}</span>
+            <span class="pill">${modules.length} Active Characteristic Module(s)</span>
+          </div>
+        </div>
+
+        <div class="plan-section-box">
+          <h5>1. Guideline-Anchored Treatment Strategy</h5>
+          ${foundations
+            .map(
+              (f) => `
+            <div class="module-item">
+              <strong>${escapeHtml(f.heading)}</strong>
+              <p class="small" style="margin:0.25rem 0">${f.detail}</p>
+              <span class="cite-tag">${escapeHtml(f.cite)}</span>
+            </div>`
+            )
+            .join("")}
+        </div>
+
+        <div class="plan-section-box">
+          <h5>2. Multidisciplinary Care Team</h5>
+          <ul class="evidence-list" style="margin:0">
+            ${team.map((t) => `<li class="small">${escapeHtml(t)}</li>`).join("")}
+          </ul>
+        </div>
+
+        <div class="plan-section-box">
+          <h5>3. Customized Characteristic Modules (${modules.length})</h5>
+          ${modules
+            .map(
+              (m, idx) => `
+            <div class="module-item">
+              <div style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;align-items:center">
+                <strong>${idx + 1}. ${escapeHtml(m.title)}</strong>
+                <span class="badge badge-accent">${escapeHtml(m.domain)}</span>
+              </div>
+              <p class="small" style="margin:0.35rem 0">${escapeHtml(m.protocol)}</p>
+              <ul class="evidence-list" style="margin:0.25rem 0">
+                ${m.activities.map((a) => `<li class="small muted">${escapeHtml(a)}</li>`).join("")}
+              </ul>
+              <div class="small"><strong>Measurable Target:</strong> ${escapeHtml(m.goal)}</div>
+              <div style="margin-top:0.3rem"><span class="cite-tag">${escapeHtml(m.evidence)}</span></div>
+            </div>`
+            )
+            .join("")}
+        </div>
+
+        <div class="plan-section-box">
+          <h5>4. 12-Week Phased Therapy Roadmap</h5>
+          <div class="roadmap-grid">
+            ${roadmap
+              .map(
+                (r) => `
+              <div class="roadmap-phase">
+                <strong>${escapeHtml(r.phase)}</strong>
+                <div>${escapeHtml(r.focus)}</div>
+              </div>`
+              )
+              .join("")}
+          </div>
+        </div>
+
+        <div class="plan-section-box">
+          <h5>5. Environmental &amp; Accommodation Toolkit</h5>
+          <ul class="evidence-list" style="margin:0">
+            ${accommodations.map((a) => `<li class="small">${escapeHtml(a)}</li>`).join("")}
+          </ul>
+        </div>
+
+        <div class="plan-section-box">
+          <h5>6. Evidence Base Used for This Plan</h5>
+          <div class="plan-summary-tags">
+            ${citationsUsed.map((c) => `<span class="cite-tag">${escapeHtml(c)}</span>`).join("")}
+          </div>
+          <p class="small muted" style="margin:0.65rem 0 0">
+            <em>Disclaimer: This plan synthesizes peer-reviewed guidelines for clinical education and structured care preparation; diagnostic confirmation and medication decisions require a licensed clinician.</em>
+          </p>
+        </div>
+      `;
+    }
+
+    form.addEventListener("submit", (e) => {
       e.preventDefault();
+      renderPlan();
+    });
+
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
+    });
+
+    document.getElementById("copyPlanBtn").addEventListener("click", async () => {
+      if (!currentPlan) return;
+      const md = ENGINE.toMarkdown(currentPlan);
+      try {
+        await navigator.clipboard.writeText(md);
+        const btn = document.getElementById("copyPlanBtn");
+        btn.textContent = "Copied!";
+        setTimeout(() => (btn.textContent = "Copy Markdown"), 1600);
+      } catch {
+        alert("Clipboard blocked in this browser context; use Download .md instead.");
+      }
+    });
+
+    document.getElementById("downloadPlanBtn").addEventListener("click", () => {
+      if (!currentPlan) return;
+      const md = ENGINE.toMarkdown(currentPlan);
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "adhd-customized-therapy-plan.md";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("printPlanBtn").addEventListener("click", () => window.print());
+
+    // Initial render
+    renderPlan();
+  }
+
+  /* 10. Knowledge Check & Bibliography */
+  function initQuizAndRefs() {
+    const quizEl = document.getElementById("quizContainer");
+    const scoreBadge = document.getElementById("quizScoreBadge");
+    const answered = new Map();
+
+    quizEl.innerHTML = DATA.quiz
+      .map(
+        (item, qi) => `
+      <div class="quiz-card" data-qi="${qi}">
+        <strong>${escapeHtml(item.q)}</strong>
+        <div class="quiz-options">
+          ${item.options
+            .map(
+              (opt, oi) =>
+                `<button type="button" class="quiz-opt" data-qi="${qi}" data-oi="${oi}">${escapeHtml(opt)}</button>`
+            )
+            .join("")}
+        </div>
+        <div class="quiz-explain" id="qExplain${qi}"></div>
+      </div>`
+      )
+      .join("");
+
+    quizEl.addEventListener("click", (e) => {
+      const btn = e.target.closest(".quiz-opt");
+      if (!btn) return;
+      const qi = Number(btn.dataset.qi);
+      const oi = Number(btn.dataset.oi);
+      if (answered.has(qi)) return;
+
+      const item = DATA.quiz[qi];
+      const isCorrect = oi === item.answer;
+      answered.set(qi, isCorrect);
+
+      const card = btn.closest(".quiz-card");
+      card.querySelectorAll(".quiz-opt").forEach((b, idx) => {
+        if (idx === item.answer) b.classList.add("correct");
+        else if (idx === oi) b.classList.add("wrong");
+      });
+
+      document.getElementById(`qExplain${qi}`).innerHTML = `<strong>${isCorrect ? "Correct:" : "Review:"}</strong> ${escapeHtml(item.explain)}`;
+      const score = Array.from(answered.values()).filter(Boolean).length;
+      scoreBadge.textContent = `Score: ${score} / ${DATA.quiz.length}`;
+    });
+
+    // References
+    const refSearch = document.getElementById("refSearchInput");
+    const refCat = document.getElementById("refCategoryFilter");
+    const refList = document.getElementById("referencesList");
+
+    function renderRefs() {
+      const q = refSearch.value.trim().toLowerCase();
+      const cat = refCat.value;
+      const filtered = DATA.references.filter((r) => {
+        const matchCat = cat === "all" || r.category === cat;
+        const text = `${r.authors} ${r.year} ${r.title} ${r.source} ${r.takeaway}`.toLowerCase();
+        return matchCat && (!q || text.includes(q));
+      });
+
+      refList.innerHTML = filtered.length
+        ? filtered
+            .map(
+              (r) => `
+          <article class="ref-item">
+            <div class="ref-item-head">
+              <strong>${escapeHtml(r.authors)} (${r.year})</strong>
+              <span class="badge">${escapeHtml(r.category)}</span>
+            </div>
+            <div><em>${escapeHtml(r.title)}</em> — ${escapeHtml(r.source)}</div>
+            <div class="small muted" style="margin-top:0.35rem">${escapeHtml(r.takeaway)}</div>
+          </article>`
+            )
+            .join("")
+        : `<p class="muted">No matching references found for that query.</p>`;
     }
-  };
-}
 
-function onLoad() {
-  addHandlers(document.getElementById('nameColumnHeader'), 0);
-  addHandlers(document.getElementById('sizeColumnHeader'), 1);
-  addHandlers(document.getElementById('dateColumnHeader'), 2);
-}
-
-window.addEventListener('DOMContentLoaded', onLoad);
-</script>
-
-<style>
-
-  h1 {
-    border-bottom: 1px solid #c0c0c0;
-    margin-bottom: 10px;
-    padding-bottom: 10px;
-    white-space: nowrap;
+    refSearch.addEventListener("input", renderRefs);
+    refCat.addEventListener("change", renderRefs);
+    renderRefs();
   }
 
-  table {
-    border-collapse: collapse;
-  }
-
-  th {
-    cursor: pointer;
-  }
-
-  td.detailsColumn {
-    padding-inline-start: 2em;
-    text-align: end;
-    white-space: nowrap;
-  }
-
-  a.icon {
-    padding-inline-start: 1.5em;
-    text-decoration: none;
-    user-select: auto;
-  }
-
-  a.icon:hover {
-    text-decoration: underline;
-  }
-
-  a.file {
-    background : url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAABnRSTlMAAAAAAABupgeRAAABEElEQVR42nRRx3HDMBC846AHZ7sP54BmWAyrsP588qnwlhqw/k4v5ZwWxM1hzmGRgV1cYqrRarXoH2w2m6qqiqKIR6cPtzc3xMSML2Te7XZZlnW7Pe/91/dX47WRBHuA9oyGmRknzGDjab1ePzw8bLfb6WRalmW4ip9FDVpYSWZgOp12Oh3nXJ7nxoJSGEciteP9y+fH52q1euv38WosqA6T2gGOT44vry7BEQtJkMAMMpa6JagAMcUfWYa4hkkzAc7fFlSjwqCoOUYAF5RjHZPVCFBOtSBGfgUDji3c3jpibeEMQhIMh8NwshqyRsBJgvF4jMs/YlVR5KhgNpuBLzk0OcUiR3CMhcPaOzsZiAAA/AjmaB3WZIkAAAAASUVORK5CYII=") left top no-repeat;
-  }
-
-  a.dir {
-    background : url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABt0lEQVR42oxStZoWQRCs2cXdHTLcHZ6EjAwnQWIkJyQlRt4Cd3d3d1n5d7q7ju1zv/q+mh6taQsk8fn29kPDRo87SDMQcNAUJgIQkBjdAoRKdXjm2mOH0AqS+PlkP8sfp0h93iu/PDji9s2FzSSJVg5ykZqWgfGRr9rAAAQiDFoB1OfyESZEB7iAI0lHwLREQBcQQKqo8p+gNUCguwCNAAUQAcFOb0NNGjT+BbUC2YsHZpWLhC6/m0chqIoM1LKbQIIBwlTQE1xAo9QDGDPYf6rkTpPc92gCUYVJAZjhyZltJ95f3zuvLYRGWWCUNkDL2333McBh4kaLlxg+aTmyL7c2xTjkN4Bt7oE3DBP/3SRz65R/bkmBRPGzcRNHYuzMjaj+fdnaFoJUEdTSXfaHbe7XNnMPyqryPcmfY+zURaAB7SHk9cXSH4fQ5rojgCAVIuqCNWgRhLYLhJB4k3iZfIPtnQiCpjAzeBIRXMA6emAqoEbQSoDdGxFUrxS1AYcpaNbBgyQBGJEOnYOeENKR/iAd1npusI4C75/c3539+nbUjOgZV5CkAU27df40lH+agUdIuA/EAgDmZnwZlhDc0wAAAABJRU5ErkJggg==") left top no-repeat;
-  }
-
-  a.up {
-    background : url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACM0lEQVR42myTA+w1RxRHz+zftmrbdlTbtq04qRGrCmvbDWp9tq3a7tPcub8mj9XZ3eHOGQdJAHw77/LbZuvnWy+c/CIAd+91CMf3bo+bgcBiBAGIZKXb19/zodsAkFT+3px+ssYfyHTQW5tr05dCOf3xN49KaVX9+2zy1dX4XMk+5JflN5MBPL30oVsvnvEyp+18Nt3ZAErQMSFOfelCFvw0HcUloDayljZkX+MmamTAMTe+d+ltZ+1wEaRAX/MAnkJdcujzZyErIiVSzCEvIiq4O83AG7LAkwsfIgAnbncag82jfPPdd9RQyhPkpNJvKJWQBKlYFmQA315n4YPNjwMAZYy0TgAweedLmLzTJSTLIxkWDaVCVfAbbiKjytgmm+EGpMBYW0WwwbZ7lL8anox/UxekaOW544HO0ANAshxuORT/RG5YSrjlwZ3lM955tlQqbtVMlWIhjwzkAVFB8Q9EAAA3AFJ+DR3DO/Pnd3NPi7H117rAzWjpEs8vfIqsGZpaweOfEAAFJKuM0v6kf2iC5pZ9+fmLSZfWBVaKfLLNOXj6lYY0V2lfyVCIsVzmcRV9Y0fx02eTaEwhl2PDrXcjFdYRAohQmS8QEFLCLKGYA0AeEakhCCFDXqxsE0AQACgAQp5w96o0lAXuNASeDKWIvADiHwigfBINpWKtAXJvCEKWgSJNbRvxf4SmrnKDpvZavePu1K/zu/due1X/6Nj90MBd/J2Cic7WjBp/jUdIuA8AUtd65M+PzXIAAAAASUVORK5CYII=") left top no-repeat;
-  }
-
-  html[dir=rtl] a {
-    background-position-x: right;
-  }
-
-  #parentDirLinkBox {
-    margin-bottom: 10px;
-    padding-bottom: 10px;
-  }
-</style>
-
-<title id="title">Index of C:\Users\USER\.gemini\antigravity\scratch\adhd-research-atlas\</title>
-
-</head>
-
-<body>
-
-<h1 id="header">Index of C:\Users\USER\.gemini\antigravity\scratch\adhd-research-atlas\</h1>
-
-<div id="parentDirLinkBox" style="display: block;">
-  <a id="parentDirLink" class="icon up" href="file:///C:/Users/USER/.gemini/antigravity/scratch/">
-    <span id="parentDirText">[parent directory]</span>
-  </a>
-</div>
-
-<table>
-  <thead>
-    <tr class="header" id="theader">
-      <th id="nameColumnHeader" tabindex="0" role="button">Name</th>
-      <th id="sizeColumnHeader" class="detailsColumn" tabindex="0" role="button">
-        Size
-      </th>
-      <th id="dateColumnHeader" class="detailsColumn" tabindex="0" role="button">
-        Date Modified
-      </th>
-    </tr>
-  </thead>
-  <tbody id="tbody">
-  <tr><td data-value="app.js"><a class="icon file" draggable="true" href="file:///C:/Users/USER/.gemini/antigravity/scratch/adhd-research-atlas/app.js">app.js</a></td><td class="detailsColumn" data-value="26519">25.9 kB</td><td class="detailsColumn" data-value="1796816377">12/9/26, 5:09:37 PM</td></tr><tr><td data-value="data.js"><a class="icon file" draggable="true" href="file:///C:/Users/USER/.gemini/antigravity/scratch/adhd-research-atlas/data.js">data.js</a></td><td class="detailsColumn" data-value="50375">49.2 kB</td><td class="detailsColumn" data-value="1796816316">12/9/26, 5:08:36 PM</td></tr><tr><td data-value="index.html"><a class="icon file" draggable="true" href="file:///C:/Users/USER/.gemini/antigravity/scratch/adhd-research-atlas/index.html">index.html</a></td><td class="detailsColumn" data-value="37880">37.0 kB</td><td class="detailsColumn" data-value="1796816225">12/9/26, 5:07:05 PM</td></tr><tr><td data-value="README.md"><a class="icon file" draggable="true" href="file:///C:/Users/USER/.gemini/antigravity/scratch/adhd-research-atlas/README.md">README.md</a></td><td class="detailsColumn" data-value="2617">2.6 kB</td><td class="detailsColumn" data-value="1796816429">12/9/26, 5:10:29 PM</td></tr><tr><td data-value="styles.css"><a class="icon file" draggable="true" href="file:///C:/Users/USER/.gemini/antigravity/scratch/adhd-research-atlas/styles.css">styles.css</a></td><td class="detailsColumn" data-value="25152">24.6 kB</td><td class="detailsColumn" data-value="1796816225">12/9/26, 5:07:05 PM</td></tr><tr><td data-value="therapy-engine.js"><a class="icon file" draggable="true" href="file:///C:/Users/USER/.gemini/antigravity/scratch/adhd-research-atlas/therapy-engine.js">therapy-engine.js</a></td><td class="detailsColumn" data-value="24889">24.3 kB</td><td class="detailsColumn" data-value="1796816316">12/9/26, 5:08:36 PM</td></tr></tbody>
-</table>
-
-
-
-
-<script>// Copyright 2012 The Chromium Authors
-// Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
-"use strict";var loadTimeData;class LoadTimeData{constructor(){this.data_=null}set data(value){expect(!this.data_,"Re-setting data.");this.data_=value}valueExists(id){return id in this.data_}getValue(id){expect(this.data_,"No data. Did you remember to include strings.js?");const value=this.data_[id];expect(typeof value!=="undefined","Could not find value for "+id);return value}getString(id){const value=this.getValue(id);expectIsType(id,value,"string");return value}getStringF(id,var_args){const value=this.getString(id);if(!value){return""}const args=Array.prototype.slice.call(arguments);args[0]=value;return this.substituteString.apply(this,args)}substituteString(label,var_args){const varArgs=arguments;return label.replace(/\$(.|$|\n)/g,(function(m){expect(m.match(/\$[$1-9]/),"Unescaped $ found in localized string.");return m==="$$"?"$":varArgs[m[1]]}))}getBoolean(id){const value=this.getValue(id);expectIsType(id,value,"boolean");return value}getInteger(id){const value=this.getValue(id);expectIsType(id,value,"number");expect(value===Math.floor(value),"Number isn't integer: "+value);return value}overrideValues(replacements){expect(typeof replacements==="object","Replacements must be a dictionary object.");for(const key in replacements){this.data_[key]=replacements[key]}}}function expect(condition,message){if(!condition){throw new Error("Unexpected condition on "+document.location.href+": "+message)}}function expectIsType(id,value,type){expect(typeof value===type,"["+value+"] ("+id+") is not a "+type)}expect(!loadTimeData,"should only include this file once");loadTimeData=new LoadTimeData;window.loadTimeData=loadTimeData;console.warn("crbug/1173575, non-JS module files deprecated.");</script><script>loadTimeData.data = {"header":"Index of LOCATION","headerDateModified":"Date Modified","headerName":"Name","headerSize":"Size","language":"en","parentDirText":"[parent directory]","textdirection":"ltr"};</script><script>start("C:\\Users\\USER\\.gemini\\antigravity\\scratch\\adhd-research-atlas\\");</script>
-<script>onHasParentDirectory();</script>
-<script>addRow("app.js","app.js",0,26519,"25.9 kB",1796816377,"12/9/26, 5:09:37 PM");</script>
-<script>addRow("data.js","data.js",0,50375,"49.2 kB",1796816316,"12/9/26, 5:08:36 PM");</script>
-<script>addRow("index.html","index.html",0,37880,"37.0 kB",1796816225,"12/9/26, 5:07:05 PM");</script>
-<script>addRow("README.md","README.md",0,2617,"2.6 kB",1796816429,"12/9/26, 5:10:29 PM");</script>
-<script>addRow("styles.css","styles.css",0,25152,"24.6 kB",1796816225,"12/9/26, 5:07:05 PM");</script>
-<script>addRow("therapy-engine.js","therapy-engine.js",0,24889,"24.3 kB",1796816316,"12/9/26, 5:08:36 PM");</script>
-</body></html>
+  document.addEventListener("DOMContentLoaded", () => {
+    initReadingControls();
+    initMyths();
+    initSymptomExplorer();
+    initPrevalence();
+    initEtiology();
+    initHistory();
+    initClassificationTester();
+    initCharacteristics();
+    initTherapySection();
+    initQuizAndRefs();
+  });
+})();
